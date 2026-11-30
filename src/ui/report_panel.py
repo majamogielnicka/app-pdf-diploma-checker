@@ -10,6 +10,7 @@ the rest is in the detailed report.
 import re
 from collections import Counter
 
+from analysis.modules.linguistics.abstract_word_count import RECOMMENDED_MIN_WORDS, found_abstracts
 from common.figure_findings import figure_details
 from common.findings import (
     assign_finding_ids, finding_category_key, finding_kind, finding_label, finding_text,
@@ -574,6 +575,30 @@ def build_report_panel(report_data, on_download, errors=None, on_page=lambda ind
                                   ("verbless_ratio", "main.stats_verbless", styles.TEXT_2)):
             value = _number(stats.get(key, 0))
             lay.addWidget(_bar(t(name).rstrip(":"), f"{_fmt(value)}%", value / 100, color=colour))
+        root.addWidget(card)
+
+    # ---- abstract word count: the sum of the abstracts found; a notice when the count ran and found none
+    abstract_words = data.get("abstract_word_count")
+    found = found_abstracts(abstract_words)
+    if isinstance(abstract_words, dict) and not found:
+        root.addWidget(_section(t("main.abstract_words_header")))
+        card, lay = _card()
+        lay.addWidget(_note(t("main.abstract_not_found"), "warn"))
+        lay.addWidget(_label(t("main.abstract_not_found_hint"), f"font-size: 12px; color: {styles.TEXT_2}; {TRANSPARENT}"))
+        root.addWidget(card)
+    if found:
+        root.addWidget(_section(t("main.abstract_words_header")))
+        card, lay = _card()
+        lay.setSpacing(12)
+        total = sum(count for _lang, count, _first, _last in found)
+        label = "main.abstract_words_total" if len(found) == 2 else "main.abstract_words_only_" + found[0][0]
+        spans = [t("main.abstract_words_range", name=t("main.abstract_words_" + lang), first=first, last=last)
+                 for lang, _count, first, last in found if first and last]
+        lay.addWidget(_bar(t(label), t("main.abstract_words_value", count=total), total / RECOMMENDED_MIN_WORDS,
+                           color=styles.SUCCESS if total >= RECOMMENDED_MIN_WORDS else styles.WARNING,
+                           description="\n".join(spans) or None))
+        lay.addWidget(_label(t("main.abstract_words_recommended", min=RECOMMENDED_MIN_WORDS),
+                             f"font-size: 12px; color: {styles.TEXT_2}; {TRANSPARENT}"))
         root.addWidget(card)
 
     if errors is not None:
