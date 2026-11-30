@@ -191,6 +191,9 @@ def language_tool_analisys(blocks):
                             contents, match.offset, match.error_length, match.replacements):
                         dropped("comma between items of an enumeration", match.category, match.rule_id, contents, match.offset, match.error_length, block)
                         continue
+                if match.rule_id == "ADMIT_ENJOY_VB" and is_noun_before_infinitive(contents, match.offset):
+                    dropped("the word is a noun, not a verb (\"exposure to risk to be controlled\")", match.category, match.rule_id, contents, match.offset, match.error_length, block)
+                    continue
                 if match.rule_id == "WE_W" and "/" in contents[match.offset:match.offset + match.error_length + 1]:
                     # "we/wy" (inputs/outputs) is an abbreviation, not the preposition "we"
                     dropped("part of an abbreviation with a slash", match.category, match.rule_id, contents, match.offset, match.error_length, block)
@@ -421,6 +424,21 @@ def is_verbless_comparison(contents, offset, length):
         if not token.is_punct:
             seen_word = True
     return seen_word
+
+
+# words after which ADMIT_ENJOY_VB's "verb" (risk, fear, love, ...) can only be a noun
+NOUN_MARKERS = {
+    "a", "an", "the", "this", "that", "these", "those", "its", "his", "her", "their", "our", "my", "your",
+    "any", "no", "some", "each", "every", "such", "high", "low", "major", "main", "potential", "possible",
+    "to", "of", "at", "in", "on", "for", "with", "without", "from", "by", "about", "into", "under", "against",
+}
+
+def is_noun_before_infinitive(contents, offset):
+    '''Checks if the word matched by ADMIT_ENJOY_VB ("risk to be controlled") is a noun, i.e. comes right after
+    a preposition, an article or a determiner ("exposure to risk to be controlled", "the risk to be assessed").
+    A verb in "we risk to lose" is not preceded by any of them.'''
+    previous = re.findall(r"[A-Za-z]+", contents[max(0, offset - 40):offset])
+    return bool(previous) and previous[-1].lower() in NOUN_MARKERS
 
 
 def is_adjective_verb_homograph(word):
